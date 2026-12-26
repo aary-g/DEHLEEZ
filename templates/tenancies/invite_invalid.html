@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Invitation not accepted · Dehleez{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Invitation not accepted</h1>
+  <p>{{ reason }}</p>
+  <p>Links work once and expire after 3 days. Ask the other party for a new one.</p>
+  <a href="{% url 'home' %}">Go to your tenancies</a>
+</section>
+{% endblock %}

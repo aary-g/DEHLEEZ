@@ -1,0 +1,22 @@
+<div id="checklist">
+  {% for room, items in rooms %}
+  <section class="room">
+    <h2>{{ room }}</h2>
+    {% for item in items %}{% include "inspections/item.html" %}{% endfor %}
+  </section>
+  {% empty %}
+  <p class="empty">Nothing recorded yet. Start with the room you are standing in.</p>
+  {% endfor %}
+
+  {% if inspection.is_editable %}
+  <section class="add-item">
+    <h2>Add an item</h2>
+    <form method="post" action="{% url 'item-create' inspection.pk %}" hx-post="{% url 'item-create' inspection.pk %}" hx-target="#checklist" hx-swap="outerHTML">
+      {% csrf_token %}
+      {% for field in form %}{% include "field.html" %}{% endfor %}
+      <datalist id="rooms">{% for room in suggested_rooms %}<option value="{{ room }}"></option>{% endfor %}</datalist>
+      <button>Add item</button>
+    </form>
+  </section>
+  {% endif %}
+</div>

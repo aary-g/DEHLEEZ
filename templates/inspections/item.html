@@ -1,0 +1,26 @@
+<article class="item">
+  <div class="item-head">
+    <h3>{{ item.name }}</h3>
+    {% if inspection.is_editable %}
+    <form method="post" action="{% url 'item-delete' item.pk %}" hx-post="{% url 'item-delete' item.pk %}" hx-target="#checklist" hx-swap="outerHTML" hx-confirm="Delete {{ item.name }} and its photos?">
+      {% csrf_token %}<button class="link" aria-label="Delete {{ item.name }}">Delete</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if inspection.is_editable %}
+  {# Saves on change, so adding a photo or another item never loses typed text. #}
+  <form class="item-edit" method="post" action="{% url 'item-update' item.pk %}" hx-post="{% url 'item-update' item.pk %}" hx-trigger="change, submit" hx-target="#saved-{{ item.pk }}" hx-sync="this:queue last">
+    {% csrf_token %}
+    <label>Condition
+      <select name="condition">{% for value, label in conditions %}<option value="{{ value }}"{% if value == item.condition %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+    <label>Note <textarea name="note" rows="2" maxlength="1000">{{ item.note }}</textarea></label>
+    <span class="saved" id="saved-{{ item.pk }}" role="status"></span>
+    <noscript><button>Save</button></noscript>
+  </form>
+  {% else %}
+  <p><strong>{{ item.get_condition_display }}</strong></p>
+  <p>{{ item.note|linebreaksbr }}</p>
+  {% endif %}
+  {% include "inspections/photos.html" %}
+</article>

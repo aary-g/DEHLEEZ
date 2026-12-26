@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}{{ tenancy }} · Dehleez{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'home' %}">Your tenancies</a>
+<h1>{{ tenancy }}</h1>
+<p class="lede">{{ tenancy.deposit_paise|rupees }} deposit</p>
+
+<h2>Inspections</h2>
+<ul class="rows">
+  {% for inspection in inspections %}
+  <li><a href="{% url 'inspection-detail' inspection.pk %}">
+    <strong>{{ inspection.get_kind_display }}</strong>
+    <span class="status">{{ inspection.get_status_display }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+
+<h2>People</h2>
+<dl class="people">
+  {% for role, member in seats %}
+  <div><dt>{{ role }}</dt><dd>{% if member %}{{ member.user.name }}{% if member.user == user %} (you){% endif %}{% else %}Not joined yet{% endif %}</dd></div>
+  {% endfor %}
+</dl>
+
+{% if vacant_role %}
+<section class="invite">
+  {% if invite_url %}
+  <h3>Send this link to the {{ vacant_role|lower }}</h3>
+  <div class="copy"><input id="invite-url" value="{{ invite_url }}" readonly aria-label="Invitation link"><button type="button" data-copy="invite-url">Copy link</button></div>
+  <p class="help">It works once, for 3 days, and is shown only now. A new link replaces this one.</p>
+  {% else %}
+  <h3>Invite the {{ vacant_role|lower }}</h3>
+  <p>Create a private link that lets them join this tenancy.</p>
+  <form method="post" action="{% url 'invitation-create' tenancy.pk %}">{% csrf_token %}<button>Create invitation link</button></form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

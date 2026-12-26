@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Join a tenancy · Dehleez{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Join {{ invitation.tenancy }}</h1>
+  <p>{{ invitation.created_by.name }} has invited you to join as the <strong>{{ invitation.get_role_display|lower }}</strong>. You will both be able to see and edit the record of this home.</p>
+  <form method="post">{% csrf_token %}<button>Join as {{ invitation.get_role_display|lower }}</button></form>
+</section>
+{% endblock %}

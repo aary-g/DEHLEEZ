@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Dehleez{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Sign in</h1>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% for error in form.non_field_errors %}<p class="message error" role="alert">{{ error }}</p>{% endfor %}
+    {% for field in form %}{% include "field.html" %}{% endfor %}
+    <button>Sign in</button>
+  </form>
+  <p>New here? <a href="{% url 'signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Create an account</a></p>
+</section>
+{% endblock %}

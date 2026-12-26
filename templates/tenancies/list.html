@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Your tenancies · Dehleez{% endblock %}
+{% block content %}
+<div class="heading"><h1>Your tenancies</h1>{% if memberships %}<a class="button" href="{% url 'tenancy-create' %}">Add tenancy</a>{% endif %}</div>
+{% if memberships %}
+<ul class="rows">
+  {% for membership in memberships %}
+  <li><a href="{% url 'tenancy-detail' membership.tenancy_id %}">
+    <strong>{{ membership.tenancy.property_label }}</strong>
+    <span>{{ membership.tenancy.deposit_paise|rupees }} deposit · you are the {{ membership.get_role_display|lower }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty">
+  <p>Add the home you are renting or letting, then invite the other side to record it with you.</p>
+  <a class="button" href="{% url 'tenancy-create' %}">Add tenancy</a>
+</div>
+{% endif %}
+{% endblock %}

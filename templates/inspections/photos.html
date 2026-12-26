@@ -1,0 +1,24 @@
+<div class="photos" id="photos-{{ item.pk }}">
+  {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+  <ul>
+    {% for photo in item.photos.all %}
+    <li>
+      <a href="{% url 'photo-file' photo.pk %}"><img src="{% url 'photo-file' photo.pk %}" alt="{{ item.name }}, photo {{ forloop.counter }}" loading="lazy"></a>
+      <small><time datetime="{{ photo.uploaded_at|date:'c' }}">Uploaded {{ photo.uploaded_at|date:"j M Y, H:i" }}</time></small>
+      {% if inspection.is_editable %}
+      <form method="post" action="{% url 'photo-delete' photo.pk %}" hx-post="{% url 'photo-delete' photo.pk %}" hx-target="#photos-{{ item.pk }}" hx-swap="outerHTML" hx-confirm="Remove this photo?">
+        {% csrf_token %}<button class="link" aria-label="Remove photo {{ forloop.counter }} of {{ item.name }}">Remove</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if inspection.is_editable %}
+  <form class="upload" method="post" enctype="multipart/form-data" action="{% url 'photo-create' item.pk %}" hx-post="{% url 'photo-create' item.pk %}" hx-encoding="multipart/form-data" hx-trigger="change, submit" hx-target="#photos-{{ item.pk }}" hx-swap="outerHTML">
+    {% csrf_token %}
+    <label>Add photo <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
+    <span class="uploading" aria-hidden="true">Uploading…</span>
+    <noscript><button>Upload</button></noscript>
+  </form>
+  {% endif %}
+</div>

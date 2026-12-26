@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ inspection.get_kind_display }} · {{ inspection.tenancy }} · Dehleez{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'tenancy-detail' inspection.tenancy_id %}">{{ inspection.tenancy }}</a>
+<div class="heading"><h1>{{ inspection.get_kind_display }} inspection</h1><span class="status">{{ inspection.get_status_display }}</span></div>
+{% include "inspections/checklist.html" %}
+{% endblock %}
