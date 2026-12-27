@@ -8,6 +8,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from audit.chain import record
+from audit.models import AuditEvent
 from inspections.models import Inspection
 
 from .models import Invitation, Member, Role, Tenancy
@@ -27,6 +29,14 @@ def create_tenancy(*, user, property_label, deposit_paise, role):
     tenancy = Tenancy.objects.create(property_label=property_label, deposit_paise=deposit_paise)
     Member.objects.create(tenancy=tenancy, user=user, role=role)
     Inspection.objects.create(tenancy=tenancy, kind=Inspection.Kind.MOVE_IN)
+    record(
+        tenancy_id=tenancy.pk,
+        actor=user,
+        action=AuditEvent.Action.TENANCY_CREATED,
+        property=property_label,
+        deposit_paise=deposit_paise,
+        role=role,
+    )
     return tenancy
 
 
@@ -50,6 +60,12 @@ def create_invitation(*, tenancy, invited_by):
         token_hash=_hash_token(token),
         created_by=invited_by,
         expires_at=now + timedelta(hours=settings.INVITATION_LIFETIME_HOURS),
+    )
+    record(
+        tenancy_id=tenancy.pk,
+        actor=invited_by,
+        action=AuditEvent.Action.INVITATION_CREATED,
+        role=vacant_role,
     )
     return token
 
@@ -81,4 +97,10 @@ def accept_invitation(*, token, user):
     Member.objects.create(tenancy=tenancy, user=user, role=invitation.role)
     invitation.accepted_at = timezone.now()
     invitation.save(update_fields=["accepted_at"])
+    record(
+        tenancy_id=tenancy.pk,
+        actor=user,
+        action=AuditEvent.Action.MEMBER_JOINED,
+        role=invitation.role,
+    )
     return tenancy
