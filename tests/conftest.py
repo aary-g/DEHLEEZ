@@ -1,12 +1,16 @@
 import io
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import Client
 from PIL import Image
 
 from accounts.models import User
-from inspections.services import add_item
+from inspections.record import record_hash
+from inspections.services import add_item, add_photo, sign, submit
 from tenancies.models import Role
 from tenancies.services import accept_invitation, create_invitation, create_tenancy
 
@@ -72,8 +76,49 @@ def inspection(tenancy):
 
 
 @pytest.fixture
-def item(inspection):
-    return add_item(inspection=inspection, room="Kitchen", name="Sink", condition="good")
+def item(inspection, tenant):
+    return add_item(
+        inspection=inspection, user=tenant, room="Kitchen", name="Sink", condition="good"
+    )
+
+
+@pytest.fixture
+def submitted(inspection, item, tenant, make_image):
+    """A move-in record with one item and one photo, waiting for both signatures."""
+    add_photo(item=item, upload=make_image(), user=tenant)
+    submit(inspection=inspection, user=tenant)
+    inspection.refresh_from_db()
+    return inspection
+
+
+@pytest.fixture
+def signed(submitted, tenant, landlord):
+    for user in (tenant, landlord):
+        sign(inspection=submitted, user=user, seen_hash=record_hash(submitted))
+    submitted.refresh_from_db()
+    return submitted
+
+
+@pytest.fixture
+def run_together():
+    """Run callables in simultaneous database transactions and return their results."""
+
+    def run(*tasks):
+        start = Barrier(len(tasks))
+
+        def attempt(task):
+            try:
+                start.wait(timeout=10)
+                return task()
+            except Exception as error:
+                return error
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(len(tasks)) as pool:
+            return list(pool.map(attempt, tasks))
+
+    return run
 
 
 @pytest.fixture

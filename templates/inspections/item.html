@@ -5,22 +5,63 @@
     <form method="post" action="{% url 'item-delete' item.pk %}" hx-post="{% url 'item-delete' item.pk %}" hx-target="#checklist" hx-swap="outerHTML" hx-confirm="Delete {{ item.name }} and its photos?">
       {% csrf_token %}<button class="link" aria-label="Delete {{ item.name }}">Delete</button>
     </form>
+    {% else %}
+    <strong class="condition {{ item.condition }}">{{ item.get_condition_display }}</strong>
     {% endif %}
   </div>
   {% if inspection.is_editable %}
   {# Saves on change, so adding a photo or another item never loses typed text. #}
   <form class="item-edit" method="post" action="{% url 'item-update' item.pk %}" hx-post="{% url 'item-update' item.pk %}" hx-trigger="change, submit" hx-target="#saved-{{ item.pk }}" hx-sync="this:queue last">
     {% csrf_token %}
+    <input type="hidden" name="version" value="{{ item.version }}" id="version-{{ item.pk }}" autocomplete="off">
     <label>Condition
-      <select name="condition">{% for value, label in conditions %}<option value="{{ value }}"{% if value == item.condition %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <select name="condition" autocomplete="off">{% for value, label in conditions %}<option value="{{ value }}"{% if value == item.condition %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </label>
-    <label>Note <textarea name="note" rows="2" maxlength="1000">{{ item.note }}</textarea></label>
+    <label>Note <textarea name="note" rows="2" maxlength="1000" autocomplete="off">{{ item.note }}</textarea></label>
     <span class="saved" id="saved-{{ item.pk }}" role="status"></span>
     <noscript><button>Save</button></noscript>
   </form>
-  {% else %}
-  <p><strong>{{ item.get_condition_display }}</strong></p>
+  {% elif item.note %}
   <p>{{ item.note|linebreaksbr }}</p>
   {% endif %}
+
+  {% with dispute=item.open_dispute %}
+  {% if dispute %}
+  <div class="dispute">
+    <p><strong>Disputed by {{ dispute.raised_by.name }}</strong><br>{{ dispute.reason|linebreaksbr }}</p>
+    {% if dispute.raised_by == user %}
+    <form method="post" action="{% url 'dispute-resolve' dispute.pk %}" data-after-saves>{% csrf_token %}<button class="secondary">Mark as resolved</button></form>
+    {% else %}
+    <p class="help">Only {{ dispute.raised_by.name }} can mark this as resolved.</p>
+    {% endif %}
+  </div>
+  {% elif inspection.is_submitted %}
+  <details>
+    <summary>Dispute this item</summary>
+    <form method="post" action="{% url 'dispute-create' item.pk %}">
+      {% csrf_token %}
+      <label>What is wrong? <textarea name="reason" rows="2" maxlength="1000" required></textarea></label>
+      <button class="secondary">Raise dispute</button>
+    </form>
+  </details>
+  {% endif %}
+  {% endwith %}
+
   {% include "inspections/photos.html" %}
+
+  {% for correction in item.corrections.all %}
+  <div class="correction">
+    <p><strong>Correction by {{ correction.author.name }}</strong>, {{ correction.created_at|date:"j M Y, H:i" }}<br>{{ correction.text|linebreaksbr }}</p>
+  </div>
+  {% endfor %}
+  {% if inspection.is_signed %}
+  <details>
+    <summary>Add a correction</summary>
+    <form method="post" action="{% url 'correction-create' item.pk %}">
+      {% csrf_token %}
+      <label>What should be noted? <textarea name="text" rows="2" maxlength="1000" required></textarea></label>
+      <button class="secondary">Add correction</button>
+    </form>
+  </details>
+  {% endif %}
 </article>

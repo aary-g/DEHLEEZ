@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Item
+from .models import Correction, Dispute, Item
 
 
 class ItemForm(forms.ModelForm):
@@ -15,6 +15,20 @@ class ItemForm(forms.ModelForm):
 
 
 class ItemUpdateForm(forms.ModelForm):
+    version = forms.IntegerField(min_value=1)
+
     class Meta:
         model = Item
         fields = ["condition", "note"]
+
+
+class DisputeForm(forms.ModelForm):
+    class Meta:
+        model = Dispute
+        fields = ["reason"]
+
+
+class CorrectionForm(forms.ModelForm):
+    class Meta:
+        model = Correction
+        fields = ["text"]

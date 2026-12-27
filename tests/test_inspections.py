@@ -9,7 +9,7 @@ from PIL import Image
 
 from inspections.images import InvalidPhoto, clean_photo
 from inspections.models import Inspection, Item, Photo
-from inspections.services import add_item, add_photo
+from inspections.services import add_item, add_photo, update_item
 
 HTMX = {"HX-Request": "true"}
 SINK = {"room": "Kitchen", "name": "Sink", "condition": "good", "note": ""}
@@ -40,8 +40,10 @@ def test_htmx_gets_a_fragment(client_for, inspection, tenant):
     assert "Sink" in html and "<html" not in html
 
 
-def test_room_names_match_regardless_of_case(inspection, item):
-    other = add_item(inspection=inspection, room="kitchen", name="Hob", condition="worn")
+def test_room_names_match_regardless_of_case(inspection, item, tenant):
+    other = add_item(
+        inspection=inspection, user=tenant, room="kitchen", name="Hob", condition="worn"
+    )
     assert other.room == "Kitchen"
 
 
@@ -56,16 +58,39 @@ def test_duplicate_item_is_explained(client_for, item, tenant):
 
 def test_item_can_be_updated(client_for, item, landlord):
     response = client_for(landlord).post(
-        reverse("item-update", args=[item.pk]), {"condition": "damaged", "note": "Chip"}
+        reverse("item-update", args=[item.pk]),
+        {"condition": "damaged", "note": "Chip", "version": 1},
     )
     assert response.status_code == 302
     item.refresh_from_db()
     assert (item.condition, item.note) == ("damaged", "Chip")
 
 
+def test_edit_from_an_outdated_page_is_refused(client_for, item, tenant, landlord):
+    url = reverse("item-update", args=[item.pk])
+    first = {"condition": "worn", "note": "", "version": 1}
+    second = {"condition": "good", "note": "Looks fine", "version": 1}
+    response = client_for(tenant).post(url, first, headers=HTMX)
+    assert 'value="2"' in response.content.decode(), "the page needs the new version to go on"
+    response = client_for(landlord).post(url, second, headers=HTMX)
+    assert response.status_code == 409
+    assert "changed by someone else" in response.content.decode()
+    item.refresh_from_db()
+    assert (item.condition, item.note) == ("worn", "")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_only_one_of_two_simultaneous_edits_wins(run_together, item, tenant, landlord):
+    results = run_together(
+        lambda: update_item(item=item, user=tenant, version=1, condition="worn", note="A"),
+        lambda: update_item(item=item, user=landlord, version=1, condition="damaged", note="B"),
+    )
+    assert sorted(type(result).__name__ for result in results) == ["Item", "StaleItem"]
+
+
 def test_unknown_condition_is_refused(client_for, item, tenant):
     response = client_for(tenant).post(
-        reverse("item-update", args=[item.pk]), {"condition": "haunted", "note": ""}
+        reverse("item-update", args=[item.pk]), {"condition": "haunted", "note": "", "version": 1}
     )
     assert response.status_code == 422
 
@@ -81,12 +106,16 @@ def test_only_drafts_can_change(client_for, item, tenant, make_image, status):
     photo = add_photo(item=item, upload=make_image(), user=tenant)
     Inspection.objects.update(status=status)
     client = client_for(tenant)
+    edit = {"condition": "worn", "note": "", "version": 1}
     responses = [
-        client.post(reverse("item-create", args=[item.inspection_id]), {**SINK, "name": "Hob"}),
-        client.post(reverse("item-update", args=[item.pk]), {"condition": "worn", "note": ""}),
-        client.post(reverse("item-delete", args=[item.pk])),
-        client.post(reverse("photo-create", args=[item.pk]), {"photo": make_image()}),
-        client.post(reverse("photo-delete", args=[photo.pk])),
+        client.post(url, data, headers=HTMX)
+        for url, data in [
+            (reverse("item-create", args=[item.inspection_id]), {**SINK, "name": "Hob"}),
+            (reverse("item-update", args=[item.pk]), edit),
+            (reverse("item-delete", args=[item.pk]), {}),
+            (reverse("photo-create", args=[item.pk]), {"photo": make_image()}),
+            (reverse("photo-delete", args=[photo.pk]), {}),
+        ]
     ]
     assert [response.status_code for response in responses] == [409] * 5
     assert Item.objects.get().condition == "good"

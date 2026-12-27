@@ -28,3 +28,27 @@ document.addEventListener("htmx:responseError", (event) => {
 document.addEventListener("htmx:sendError", () => {
   showAlert("You appear to be offline. Your last change was not saved.");
 });
+
+// Submitting right after typing must not overtake the save that is still in flight.
+let pendingRequests = 0;
+let waitingForm = null;
+
+document.addEventListener("htmx:beforeSend", () => {
+  pendingRequests += 1;
+});
+
+document.addEventListener("htmx:afterRequest", (event) => {
+  pendingRequests = Math.max(0, pendingRequests - 1);
+  if (!event.detail.successful) {
+    waitingForm = null; // Stay on the page so the failed save can be seen.
+  } else if (waitingForm && pendingRequests === 0) {
+    waitingForm.submit();
+  }
+});
+
+document.addEventListener("submit", (event) => {
+  if (pendingRequests > 0 && event.target.matches("[data-after-saves]")) {
+    event.preventDefault();
+    waitingForm = event.target;
+  }
+});

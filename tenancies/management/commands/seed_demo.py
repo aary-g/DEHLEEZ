@@ -67,7 +67,12 @@ class Command(BaseCommand):
         inspection = tenancy.inspections.get()
         for room, name, condition, note in ITEMS:
             item = add_item(
-                inspection=inspection, room=room, name=name, condition=condition, note=note
+                inspection=inspection,
+                user=users["tenant"],
+                room=room,
+                name=name,
+                condition=condition,
+                note=note,
             )
             if name == "Sink":
                 add_photo(item=item, upload=placeholder_photo(), user=users["tenant"])

@@ -6,7 +6,7 @@
 <h1>{{ tenancy }}</h1>
 <p class="lede">{{ tenancy.deposit_paise|rupees }} deposit</p>
 
-<h2>Inspections</h2>
+<h2>Record</h2>
 <ul class="rows">
   {% for inspection in inspections %}
   <li><a href="{% url 'inspection-detail' inspection.pk %}">
@@ -14,6 +14,7 @@
     <span class="status">{{ inspection.get_status_display }}</span>
   </a></li>
   {% endfor %}
+  <li><a href="{% url 'tenancy-history' tenancy.pk %}"><strong>History</strong><span>See and verify every change</span></a></li>
 </ul>
 
 <h2>People</h2>

@@ -1,0 +1,40 @@
+<section class="review">
+  {% if inspection.is_editable %}
+  <h2>Submit for review</h2>
+  {% if not rooms %}
+  <p>Add at least one item first.</p>
+  {% elif not both_joined %}
+  <p>Both sides must join first. <a href="{% url 'tenancy-detail' inspection.tenancy_id %}">Invite the other side</a></p>
+  {% else %}
+  <p>This freezes the record so both of you can review and sign the same version.</p>
+  <form method="post" action="{% url 'inspection-submit' inspection.pk %}" data-after-saves>{% csrf_token %}<button>Submit for review</button></form>
+  {% endif %}
+
+  {% else %}
+  <h2>Signatures</h2>
+  <dl class="people">
+    {% for member, signature in signers %}
+    <div><dt>{{ member.get_role_display }}</dt><dd>{{ member.user.name }}: {% if signature %}signed {{ signature.signed_at|date:"j M Y, H:i" }}{% else %}not signed{% endif %}</dd></div>
+    {% endfor %}
+  </dl>
+  <p class="help">Record hash <code>{{ record_hash }}</code></p>
+
+  {% if inspection.is_signed %}
+  <p>Both sides signed this record, so it can no longer change. You can add corrections to individual items.</p>
+  {% else %}
+    {% if dispute_count %}
+    <p><strong>{{ dispute_count }} open dispute{{ dispute_count|pluralize }}.</strong> Reopen the record to change an item. Whoever raised a dispute resolves it, then you can both sign.</p>
+    {% elif has_signed %}
+    <p>You have signed. The record is final once the other side signs too.</p>
+    {% else %}
+    <form method="post" action="{% url 'inspection-sign' inspection.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="record_hash" value="{{ record_hash }}" autocomplete="off">
+      <p>By signing, you agree that every item above is described correctly.</p>
+      <button>Sign this record</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'inspection-reopen' inspection.pk %}">{% csrf_token %}<button class="secondary">Reopen for changes</button> <span class="help">Removes any signatures.</span></form>
+  {% endif %}
+  {% endif %}
+</section>

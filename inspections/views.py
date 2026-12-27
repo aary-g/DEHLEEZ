@@ -3,31 +3,32 @@
 from functools import wraps
 from itertools import groupby
 
+from django.contrib import messages
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from . import services
-from .forms import ItemForm, ItemUpdateForm
+from .forms import CorrectionForm, DisputeForm, ItemForm, ItemUpdateForm
 from .images import InvalidPhoto
-from .models import Inspection, Item, Photo
+from .models import Dispute, Inspection, Item, Photo
+from .record import record_hash
 
 SUGGESTED_ROOMS = ["Living room", "Kitchen", "Bedroom", "Bathroom", "Balcony", "Entrance"]
 
 
-def refuse_when_locked(view):
-    """Answer 409 Conflict when the inspection stopped being a draft."""
+def explain_conflicts(view):
+    """Turn a refused action into a 409 for HTMX, or a message on the current page."""
 
     @wraps(view)
     def wrapper(request, *args, **kwargs):
         try:
             return view(request, *args, **kwargs)
-        except services.InspectionLocked:
-            return HttpResponse(
-                "This inspection is no longer a draft. Reload the page.",
-                status=409,
-                content_type="text/plain",
-            )
+        except services.Conflict as conflict:
+            if _is_htmx(request):
+                return HttpResponse(str(conflict), status=409, content_type="text/plain")
+            messages.error(request, str(conflict))
+            return redirect("inspection-detail", conflict.inspection_id)
 
     return wrapper
 
@@ -36,19 +37,34 @@ def _is_htmx(request):
     return request.headers.get("HX-Request") == "true"
 
 
-def _checklist_context(inspection, form=None):
+def _get_for(user, model, pk):
+    """Load a record only if the user belongs to its tenancy; otherwise answer 404."""
+    return get_object_or_404(model.objects.for_user(user), pk=pk)
+
+
+def _checklist_context(inspection, user, form=None):
     """Group items by room, with rooms in the order they were first added."""
-    items = list(inspection.items.prefetch_related("photos"))
+    items = list(
+        inspection.items.prefetch_related("photos", "disputes__raised_by", "corrections__author")
+    )
     order = {}
     for item in items:
         order.setdefault(item.room, len(order))
     items.sort(key=lambda item: order[item.room])
+
+    signatures = {signature.user_id: signature for signature in inspection.signatures.all()}
+    members = list(inspection.tenancy.members.select_related("user").order_by("role"))
     return {
         "inspection": inspection,
         "rooms": [(room, list(group)) for room, group in groupby(items, lambda i: i.room)],
         "conditions": Item.Condition.choices,
         "suggested_rooms": SUGGESTED_ROOMS,
         "form": form or ItemForm(),
+        "signers": [(member, signatures.get(member.user_id)) for member in members],
+        "both_joined": len(members) == 2,
+        "has_signed": user.pk in signatures,
+        "dispute_count": sum(item.open_dispute is not None for item in items),
+        "record_hash": None if inspection.is_editable else record_hash(inspection),
     }
 
 
@@ -59,7 +75,7 @@ def _checklist_response(request, inspection, form=None, status=200):
     return render(
         request,
         f"inspections/{template}.html",
-        _checklist_context(inspection, form),
+        _checklist_context(inspection, request.user, form),
         status=status,
     )
 
@@ -73,20 +89,22 @@ def _photos_response(request, item, error=None):
 
 @require_GET
 def inspection_detail(request, inspection_id):
-    inspection = get_object_or_404(
-        Inspection.objects.for_user(request.user).select_related("tenancy"), pk=inspection_id
-    )
-    return render(request, "inspections/detail.html", _checklist_context(inspection))
+    inspection = _get_for(request.user, Inspection, inspection_id)
+    context = _checklist_context(inspection, request.user)
+    return render(request, "inspections/detail.html", context)
+
+
+# Contents
 
 
 @require_POST
-@refuse_when_locked
+@explain_conflicts
 def item_create(request, inspection_id):
-    inspection = get_object_or_404(Inspection.objects.for_user(request.user), pk=inspection_id)
+    inspection = _get_for(request.user, Inspection, inspection_id)
     form = ItemForm(request.POST)
     if form.is_valid():
         try:
-            services.add_item(inspection=inspection, **form.cleaned_data)
+            services.add_item(inspection=inspection, user=request.user, **form.cleaned_data)
             return _checklist_response(request, inspection)
         except services.DuplicateItem as error:
             form.add_error("name", str(error))
@@ -94,30 +112,30 @@ def item_create(request, inspection_id):
 
 
 @require_POST
-@refuse_when_locked
+@explain_conflicts
 def item_update(request, item_id):
-    item = get_object_or_404(Item.objects.for_user(request.user), pk=item_id)
+    item = _get_for(request.user, Item, item_id)
     form = ItemUpdateForm(request.POST)
     if not form.is_valid():
         return HttpResponse("Not saved. Check this item.", status=422, content_type="text/plain")
-    services.update_item(item=item, **form.cleaned_data)
+    item = services.update_item(item=item, user=request.user, **form.cleaned_data)
     if _is_htmx(request):
-        return HttpResponse("Saved", content_type="text/plain")
+        return render(request, "inspections/saved.html", {"item": item})
     return redirect("inspection-detail", item.inspection_id)
 
 
 @require_POST
-@refuse_when_locked
+@explain_conflicts
 def item_delete(request, item_id):
-    item = get_object_or_404(Item.objects.for_user(request.user), pk=item_id)
-    services.delete_item(item=item)
+    item = _get_for(request.user, Item, item_id)
+    services.delete_item(item=item, user=request.user)
     return _checklist_response(request, item.inspection)
 
 
 @require_POST
-@refuse_when_locked
+@explain_conflicts
 def photo_create(request, item_id):
-    item = get_object_or_404(Item.objects.for_user(request.user), pk=item_id)
+    item = _get_for(request.user, Item, item_id)
     upload = request.FILES.get("photo")
     if upload is None:
         return _photos_response(request, item, error="Choose a photo to add.")
@@ -131,15 +149,82 @@ def photo_create(request, item_id):
 @require_GET
 def photo_file(request, photo_id):
     """Serve a photo to tenancy members only. Storage URLs are never exposed."""
-    photo = get_object_or_404(Photo.objects.for_user(request.user), pk=photo_id)
+    photo = _get_for(request.user, Photo, photo_id)
     response = FileResponse(photo.file.open("rb"), content_type="image/jpeg")
     response["Cache-Control"] = "private, no-cache"
     return response
 
 
 @require_POST
-@refuse_when_locked
+@explain_conflicts
 def photo_delete(request, photo_id):
-    photo = get_object_or_404(Photo.objects.for_user(request.user), pk=photo_id)
-    services.delete_photo(photo=photo)
+    photo = _get_for(request.user, Photo, photo_id)
+    services.delete_photo(photo=photo, user=request.user)
     return _photos_response(request, photo.item)
+
+
+# Review and signing
+
+
+@require_POST
+@explain_conflicts
+def inspection_submit(request, inspection_id):
+    inspection = _get_for(request.user, Inspection, inspection_id)
+    services.submit(inspection=inspection, user=request.user)
+    messages.success(request, "Submitted. Both sides can now review and sign.")
+    return redirect("inspection-detail", inspection.pk)
+
+
+@require_POST
+@explain_conflicts
+def inspection_reopen(request, inspection_id):
+    inspection = _get_for(request.user, Inspection, inspection_id)
+    services.reopen(inspection=inspection, user=request.user)
+    messages.success(request, "Reopened for changes. Any signatures were removed.")
+    return redirect("inspection-detail", inspection.pk)
+
+
+@require_POST
+@explain_conflicts
+def inspection_sign(request, inspection_id):
+    inspection = _get_for(request.user, Inspection, inspection_id)
+    services.sign(
+        inspection=inspection, user=request.user, seen_hash=request.POST.get("record_hash", "")
+    )
+    messages.success(request, "You have signed this record.")
+    return redirect("inspection-detail", inspection.pk)
+
+
+@require_POST
+@explain_conflicts
+def dispute_create(request, item_id):
+    item = _get_for(request.user, Item, item_id)
+    form = DisputeForm(request.POST)
+    if form.is_valid():
+        services.raise_dispute(item=item, user=request.user, **form.cleaned_data)
+        messages.success(request, f"You disputed {item}.")
+    else:
+        messages.error(request, "Say what is wrong, in 1,000 characters or fewer.")
+    return redirect("inspection-detail", item.inspection_id)
+
+
+@require_POST
+@explain_conflicts
+def dispute_resolve(request, dispute_id):
+    dispute = _get_for(request.user, Dispute, dispute_id)
+    services.resolve_dispute(dispute=dispute, user=request.user)
+    messages.success(request, f"Dispute on {dispute.item} resolved.")
+    return redirect("inspection-detail", dispute.item.inspection_id)
+
+
+@require_POST
+@explain_conflicts
+def correction_create(request, item_id):
+    item = _get_for(request.user, Item, item_id)
+    form = CorrectionForm(request.POST)
+    if form.is_valid():
+        services.add_correction(item=item, user=request.user, **form.cleaned_data)
+        messages.success(request, f"Correction added to {item}.")
+    else:
+        messages.error(request, "Write the correction, in 1,000 characters or fewer.")
+    return redirect("inspection-detail", item.inspection_id)

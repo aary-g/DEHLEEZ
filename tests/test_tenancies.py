@@ -1,8 +1,6 @@
-from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
@@ -101,20 +99,12 @@ def test_full_tenancy_cannot_issue_a_link(client_for, tenancy, tenant):
 
 @pytest.mark.django_db(transaction=True)
 def test_two_people_cannot_use_one_link_at_the_same_moment(
-    solo_tenancy, tenant, landlord, outsider
+    run_together, solo_tenancy, tenant, landlord, outsider
 ):
     token = create_invitation(tenancy=solo_tenancy, invited_by=tenant)
-
-    def attempt(user):
-        try:
-            accept_invitation(token=token, user=user)
-            return "joined"
-        except InvitationError:
-            return "refused"
-        finally:
-            connection.close()
-
-    with ThreadPoolExecutor(2) as pool:
-        results = sorted(pool.map(attempt, [landlord, outsider]))
-    assert results == ["joined", "refused"]
+    results = run_together(
+        lambda: accept_invitation(token=token, user=landlord),
+        lambda: accept_invitation(token=token, user=outsider),
+    )
+    assert sorted(type(result).__name__ for result in results) == ["InvitationError", "Tenancy"]
     assert solo_tenancy.members.count() == 2

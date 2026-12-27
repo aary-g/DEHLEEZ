@@ -75,6 +75,8 @@ button, .button {
   cursor: pointer;
 }
 button:hover, .button:hover { background: var(--door-dark); }
+button.secondary { border: 1px solid var(--door); background: var(--surface); color: var(--door); }
+button.secondary:hover { background: var(--wall); }
 button.link {
   padding: 0 .25rem;
   background: none;
@@ -123,8 +125,8 @@ textarea { resize: vertical; }
 .people div { display: flex; gap: 1rem; padding: .4rem .25rem; }
 .people dt { width: 6rem; color: var(--muted); }
 .people dd { margin: 0; }
-.invite, .add-item { margin-top: 2rem; padding: 1.25rem; border-radius: 8px; background: #e2edea; }
-.add-item h2 { margin-top: 0; }
+.invite, .add-item, .review { margin-top: 2rem; padding: 1.25rem; border-radius: 8px; background: #e2edea; }
+.add-item h2, .review h2, .result h2 { margin-top: 0; }
 .copy { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .copy input { flex: 1 1 14rem; width: auto; }
 
@@ -155,6 +157,28 @@ textarea { resize: vertical; }
 .upload input { display: block; max-width: 100%; margin-top: .3rem; font: inherit; }
 .uploading { display: none; }
 .htmx-request .uploading { display: inline; }
+
+.review form { margin-top: 1rem; }
+.review dt { flex-shrink: 0; }
+code { overflow-wrap: anywhere; }
+.condition.good { color: var(--good); }
+.condition.worn { color: var(--worn); }
+.condition.damaged { color: var(--damaged); }
+.condition.missing { color: var(--missing); }
+.dispute, .correction { margin: .75rem 0; padding: .75rem; border-radius: 6px; background: #fdf1d8; }
+.correction { background: var(--wall); }
+.dispute p, .correction p { margin: 0 0 .5rem; }
+details { margin: .75rem 0; }
+summary { min-height: 2.75rem; padding: .6rem 0; color: var(--door); cursor: pointer; }
+details textarea { margin: .3rem 0 .6rem; }
+
+.result { margin: 1rem 0; padding: 1.25rem; border-radius: 8px; }
+.result.passed { background: #dcefe2; }
+.result.failed { background: #fbe6e3; }
+.result ul { margin: 0; padding-left: 1.2rem; }
+.history { padding-left: 2.5rem; }
+.history li { padding: .35rem 0; }
+.history small { display: block; }
 
 @media (min-width: 40rem) {
   .item-edit { grid-template-columns: 10rem 1fr; }

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}History · {{ tenancy }} · Dehleez{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'tenancy-detail' tenancy.pk %}">{{ tenancy }}</a>
+<h1>History</h1>
+
+{% if checks %}
+<section class="result {% if passed %}passed{% else %}failed{% endif %}" role="status">
+  <h2>{% if passed %}No changes detected{% else %}This record does not match its history{% endif %}</h2>
+  <ul>
+    {% for check in checks %}
+    <li><strong>{{ check.name }}: {% if check.passed %}yes{% else %}no{% endif %}</strong>
+      {% if check.problems %}<ul>{% for problem in check.problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="review">
+  <h2>Verify record</h2>
+  <p>Checks every photo, signature and history entry for changes made behind the app’s back.</p>
+  <form method="post" action="{% url 'tenancy-verify' tenancy.pk %}">
+    {% csrf_token %}
+    <div class="field">
+      <label for="saved_hash">A hash you saved earlier (optional)</label>
+      <input id="saved_hash" name="saved_hash" value="{{ saved_hash }}" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="hash-help">
+    </div>
+    <button>Verify record</button>
+  </form>
+  {% if latest %}<p class="help" id="hash-help">Latest hash <code>{{ latest.hash }}</code><br>Save this outside Dehleez, such as in a message to the other side. Checking it later shows whether anything before it was rewritten.</p>{% endif %}
+</section>
+
+<h2>Entries</h2>
+<ol class="history" reversed>
+  {% for event in events %}
+  <li value="{{ event.sequence }}">
+    {{ event.actor.name }} {{ event.get_action_display }}{% if event.payload.subject %} {{ event.payload.subject }}{% endif %}
+    <small><time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"j M Y, H:i" }}</time> <code title="{{ event.hash }}">{{ event.hash|slice:":12" }}</code></small>
+  </li>
+  {% empty %}
+  <li>Nothing recorded yet.</li>
+  {% endfor %}
+</ol>
+{% endblock %}
