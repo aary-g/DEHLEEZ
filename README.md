@@ -2,11 +2,12 @@
 
 **A shared record of a rented home's condition, kept by tenant and landlord together.**
 
-*Dehleez* (दहलीज़) means "threshold". Tenants and landlords argue over deposits because neither side has a record the other agreed to. Dehleez gives them one: both sides record each room at move-in, with notes and photos, in a private space only they can open.
+*Dehleez* (दहलीज़) means "threshold". Tenants and landlords argue over deposits because neither side has a record the other agreed to. Dehleez gives them one: both sides record each room at move-in with notes and photos, settle any disagreement, and sign the same version. If the record is altered afterwards, a check shows it.
 
 <p>
   <img src="docs/screenshots/inspection.png" width="260" alt="Move-in inspection on a phone, listing the condition of items in each room">
   <img src="docs/screenshots/tenancy.png" width="260" alt="Tenancy page showing the deposit, the inspection and both people">
+  <img src="docs/screenshots/history.png" width="260" alt="History page after a successful check, listing signatures and changes">
 </p>
 
 ## Status
@@ -14,7 +15,7 @@
 | Stage | Scope | State |
 | --- | --- | --- |
 | 1. Foundation | Accounts, tenancies, invitations, items, photos, access control | Done |
-| 2. Trust | Review, dispute and sign; hash-chained audit log | Planned |
+| 2. Trust | Review, dispute and sign; hash-chained audit log | Done |
 | 3. Payoff | Move-out comparison, proposed deductions, printable report, live demo | Planned |
 
 ## What works today
@@ -22,6 +23,9 @@
 - **Two-party tenancies.** One tenant and one landlord share a tenancy, joined through a single-use link that expires after 72 hours.
 - **Room-by-room checklist.** Each item has a condition and a note. Changes save as you go, and forms still work without JavaScript.
 - **Clean photos.** Uploads are checked by decoding them, rotated upright, stripped of all metadata (including GPS) and hashed with SHA-256 as stored.
+- **Review and signing.** Submitting freezes the record. Either side can dispute an item, and a record is final only when both have signed the same version.
+- **Tamper-evident history.** Every change is a link in a hash chain. "Verify record" checks the chain, the photos, the contents and the signatures.
+- **Safe simultaneous use.** An edit or signature made from an outdated page is refused and explained, never silently applied.
 - **Private by default.** Every page needs sign-in unless marked public. Someone outside the tenancy gets a 404, for photos too.
 
 ## Quick start
@@ -45,12 +49,30 @@ Open <http://localhost:8000> and sign in with the password `threshold-demo`:
 
 The seed command refuses to run unless `DEBUG` is on.
 
+## How a record becomes final
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Submitted: either side submits
+    Submitted --> Draft: either side reopens
+    Submitted --> Signed: both sign the same hash
+    Signed --> [*]
+```
+
+- Items and photos can change only in a draft.
+- Reopening a record or disputing an item removes any signatures.
+- An open dispute blocks signing until the person who raised it resolves it.
+- A signed record never changes. Later remarks are added as linked corrections.
+
 ## Architecture
 
 ```mermaid
 flowchart LR
     B["Browser<br>HTML + HTMX"] --> V["Views<br>membership check"]
     V --> S["Services<br>transactions, row locks"]
+    S --> A["Audit log<br>hash chain"]
+    A --> D
     S --> I["Image cleaning<br>Pillow, SHA-256"]
     S --> D[("PostgreSQL")]
     S --> F[("Photo storage")]
@@ -61,7 +83,8 @@ flowchart LR
 | --- | --- |
 | `accounts/` | Email-based user, sign-up and sign-in |
 | `tenancies/` | Tenancies, members and invitations |
-| `inspections/` | Inspections, items and photos |
+| `inspections/` | Items, photos, review, signing and verification |
+| `audit/` | Hash-chained event log and history page |
 | `templates/`, `static/` | Server-rendered pages, CSS and HTMX |
 | `tests/` | The pytest suite |
 
@@ -106,6 +129,7 @@ The access-control tests read the URL configuration, so a new route fails the su
 
 - The upload time is when the server received a photo, not when it was taken.
 - Photos are re-encoded to remove metadata, so the stored file is not byte-for-byte the original.
-- Hashes are stored in the same database as the records, so they do not yet protect against someone who controls the server. The audit log in stage 2 addresses this, and only if a copy of the hash is kept somewhere else.
+- The hash chain is stored with the data it protects. Someone who controls the server could rewrite all of it consistently, and only a hash saved somewhere else would reveal that. The history page shows the latest hash so that either side can keep a copy.
+- A signature here is a recorded action by a signed-in account, not a certified digital signature.
 - Sign-in attempts are not rate limited yet.
 - Dehleez produces supporting evidence, not legal proof or legal advice.
