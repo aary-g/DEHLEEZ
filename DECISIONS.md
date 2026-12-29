@@ -98,3 +98,33 @@ What it cannot detect is a complete, consistent rewrite of the data and the chai
 ## Locks are always taken in the same order
 
 Inspection first, then tenancy. A fixed order prevents two requests from each holding what the other needs.
+
+## The move-out is a linked copy
+
+Each move-out item points to the signed move-in item it came from, so the comparison does not depend on matching names. Conditions are copied, but notes and photos are not: old photos must not pass as evidence of the current state. An item deleted from the move-out shows as "Not recorded" instead of vanishing from the comparison.
+
+## Facts first, then money
+
+Deductions open only after both sides sign the move-out record. By then the condition is agreed, and only the amount is left to discuss.
+
+- **An amount never changes.** To change it, the landlord withdraws the deduction and proposes another, so the tenant always answers the figure they saw.
+- **An accepted deduction is final.** A disputed one can still be accepted or withdrawn.
+- **The total cannot exceed the deposit.** Claims beyond it are outside this product.
+
+"Refund not in question" subtracts accepted and unsettled deductions, so it is the amount nobody disputes.
+
+## The report is a web page with print styles
+
+The browser's "Save as PDF" gives a good result without a PDF library to maintain. The report can be opened at any stage and says clearly when a record is not signed by both sides.
+
+## Demo visitors get their own copy
+
+A shared demo account would let one visitor spoil it for the next. Each click creates two accounts with no password and a finished tenancy, built through the same services real users use. Only accounts flagged as demo can switch sides, and only to another demo account.
+
+The cost is leftover rows, since the audit log cannot be deleted. The number of demos per hour is capped.
+
+## Sign-in rate limit
+
+Ten failures from one address, or fifty in total, pause sign-in to an account for 15 minutes. The higher total slows an attack from many addresses while making it harder for a stranger to lock the owner out. Counts live in the database cache, so all server processes share them.
+
+`X-Forwarded-For` can be forged, so it is ignored unless `TRUSTED_PROXY_COUNT` says how many entries our own proxies added.
