@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: unit
+            args: -m "not e2e" -n auto
+          - name: browser
+            args: -m e2e --tracing retain-on-failure
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: dehleez
+          POSTGRES_PASSWORD: dehleez
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dehleez"
+          --health-interval 2s
+          --health-retries 20
+    env:
+      DEBUG: "true"
+      SECRET_KEY: ci-only
+      DATABASE_URL: postgres://dehleez:dehleez@127.0.0.1:5432/dehleez
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - if: matrix.name == 'browser'
+        run: playwright install --with-deps chromium
+      - if: matrix.name == 'unit'
+        run: python manage.py makemigrations --check --dry-run
+      - run: pytest ${{ matrix.args }}
+      - if: failure() && matrix.name == 'browser'
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-traces
+          path: test-results
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build .
