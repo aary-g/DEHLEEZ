@@ -24,6 +24,9 @@
       {% endif %}
     </nav>
   </header>
+  {% if user.is_demo %}
+  <form class="demo-bar" method="post" action="{% url 'demo-switch' %}">{% csrf_token %}<span>Demo with fake data. You are {{ user.name }}.</span> <button class="link">Switch to the other side</button></form>
+  {% endif %}
   <main>
     <div id="alert" class="message error" role="alert" hidden></div>
     {% for message in messages %}<p class="message {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}

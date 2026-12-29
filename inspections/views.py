@@ -4,7 +4,7 @@ from functools import wraps
 from itertools import groupby
 
 from django.contrib import messages
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
@@ -162,7 +162,11 @@ def photo_create(request, item_id):
 def photo_file(request, photo_id):
     """Serve a photo to tenancy members only. Storage URLs are never exposed."""
     photo = _get_for(request.user, Photo, photo_id)
-    response = FileResponse(photo.file.open("rb"), content_type="image/jpeg")
+    try:
+        stored = photo.file.open("rb")
+    except FileNotFoundError as error:
+        raise Http404 from error
+    response = FileResponse(stored, content_type="image/jpeg")
     response["Cache-Control"] = "private, no-cache"
     return response
 

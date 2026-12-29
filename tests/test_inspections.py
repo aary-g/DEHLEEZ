@@ -230,3 +230,9 @@ def test_deleting_removes_the_file(client_for, item, tenant, make_image, route):
     client_for(tenant).post(reverse(route, args=[target.pk]))
     assert not Photo.objects.exists()
     assert not stored_files()
+
+
+def test_missing_file_is_a_404(client_for, item, tenant, make_image):
+    photo = add_photo(item=item, upload=make_image(), user=tenant)
+    photo.file.storage.delete(photo.file.name)
+    assert client_for(tenant).get(reverse("photo-file", args=[photo.pk])).status_code == 404

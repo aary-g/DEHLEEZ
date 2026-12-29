@@ -4,5 +4,8 @@
   <h1>Agree on the home’s condition before the deposit is in question.</h1>
   <p>Tenant and landlord record every room together at move-in and move-out, with photos both can see.</p>
   <p class="actions"><a class="button" href="{% url 'signup' %}">Create an account</a> <a href="{% url 'login' %}">Sign in</a></p>
+  {% if demo_enabled %}
+  <form method="post" action="{% url 'demo-start' %}">{% csrf_token %}<button class="secondary">Try the demo</button> <span class="help">No account needed. You get your own copy with fake data.</span></form>
+  {% endif %}
 </section>
 {% endblock %}

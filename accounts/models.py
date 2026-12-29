@@ -33,6 +33,7 @@ class User(AbstractUser):
     last_name = None
     name = models.CharField(max_length=100)
     email = models.EmailField(unique=True)
+    is_demo = models.BooleanField(default=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["name"]

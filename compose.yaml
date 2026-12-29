@@ -17,7 +17,9 @@ services:
       retries: 20
 
   web:
-    build: .
+    build:
+      context: .
+      target: dev
     command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
     environment:
       DEBUG: "true"
@@ -33,7 +35,7 @@ services:
         condition: service_healthy
     # Healthy only once migrations are done and the server answers.
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
       interval: 3s
       timeout: 5s
       retries: 20

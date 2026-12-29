@@ -7,9 +7,9 @@ from inspections.models import Dispute
 from inspections.services import add_photo
 from settlement.models import Deduction
 
-PUBLIC = {"home", "signup", "login"}
+PUBLIC = {"home", "signup", "login", "demo-start", "healthz"}
 # Reached without membership by design: they act on the signed-in user or a secret token.
-NOT_TENANCY_SCOPED = PUBLIC | {"logout", "tenancy-create", "invitation-accept"}
+NOT_TENANCY_SCOPED = PUBLIC | {"logout", "tenancy-create", "invitation-accept", "demo-switch"}
 READS = {
     "tenancy-detail",
     "tenancy-history",

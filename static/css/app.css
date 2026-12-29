@@ -47,6 +47,9 @@ a { color: var(--door); }
 .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand { font-size: 1.25rem; font-weight: 700; text-decoration: none; }
 
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1rem; padding: .25rem 1rem; background: #fdf1d8; }
+.demo-bar .link { color: var(--door); }
+
 main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
 .narrow { max-width: 26rem; margin: 0 auto; }
 .hero { padding: 2rem 0; }

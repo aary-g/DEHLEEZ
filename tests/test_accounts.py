@@ -1,6 +1,7 @@
 import pytest
 from django.urls import reverse
 
+from accounts import throttle
 from accounts.models import User
 
 pytestmark = pytest.mark.django_db
@@ -51,3 +52,37 @@ def test_sign_up_follows_only_local_redirects(client, target, expected):
 
 def test_landing_page_is_public(client):
     assert client.get(reverse("home")).status_code == 200
+
+
+def attempt(client, email, password="wrong", **extra):
+    return client.post(reverse("login"), {"username": email, "password": password}, **extra)
+
+
+def test_sign_in_pauses_after_repeated_failures(client, tenant, landlord):
+    for _ in range(throttle.MAX_PER_ADDRESS):
+        attempt(client, tenant.email)
+    response = attempt(client, tenant.email.upper(), "a-long-passphrase")
+    assert "Too many failed attempts" in response.content.decode()
+
+    other_address = attempt(client, tenant.email, "a-long-passphrase", REMOTE_ADDR="10.0.0.9")
+    assert other_address.status_code == 302, "the owner elsewhere must not be locked out"
+
+
+def test_success_resets_the_count(client, tenant):
+    for _ in range(throttle.MAX_PER_ADDRESS - 1):
+        attempt(client, tenant.email)
+    assert attempt(client, tenant.email, "a-long-passphrase").status_code == 302
+    client.logout()
+    attempt(client, tenant.email)
+    assert attempt(client, tenant.email, "a-long-passphrase").status_code == 302
+
+
+@pytest.mark.parametrize(
+    ("proxies", "expected"), [(0, "10.0.0.1"), (1, "3.3.3.3"), (2, "2.2.2.2"), (5, "10.0.0.1")]
+)
+def test_forwarded_addresses_are_trusted_only_as_configured(rf, settings, proxies, expected):
+    settings.TRUSTED_PROXY_COUNT = proxies
+    request = rf.get(
+        "/", REMOTE_ADDR="10.0.0.1", headers={"X-Forwarded-For": "1.1.1.1, 2.2.2.2, 3.3.3.3"}
+    )
+    assert throttle.client_ip(request) == expected

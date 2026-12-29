@@ -1,7 +1,24 @@
 from django import forms
-from django.contrib.auth.forms import BaseUserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
 
+from . import throttle
 from .models import User
+
+
+class SignInForm(AuthenticationForm):
+    """Refuses to check the password at all after too many failures."""
+
+    def clean(self):
+        email = self.cleaned_data.get("username") or ""
+        if throttle.is_blocked(self.request, email):
+            raise forms.ValidationError("Too many failed attempts. Try again in 15 minutes.")
+        try:
+            cleaned_data = super().clean()
+        except forms.ValidationError:
+            throttle.record_failure(self.request, email)
+            raise
+        throttle.reset(self.request, email)
+        return cleaned_data
 
 
 class SignUpForm(BaseUserCreationForm):
