@@ -5,11 +5,19 @@ from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from inspections.models import Dispute
 from inspections.services import add_photo
+from settlement.models import Deduction
 
 PUBLIC = {"home", "signup", "login"}
 # Reached without membership by design: they act on the signed-in user or a secret token.
 NOT_TENANCY_SCOPED = PUBLIC | {"logout", "tenancy-create", "invitation-accept"}
-READS = {"tenancy-detail", "tenancy-history", "inspection-detail", "photo-file"}
+READS = {
+    "tenancy-detail",
+    "tenancy-history",
+    "tenancy-comparison",
+    "tenancy-report",
+    "inspection-detail",
+    "photo-file",
+}
 
 
 def named_routes(patterns=None):
@@ -28,8 +36,14 @@ def url_for(tenancy, inspection, item, tenant, make_image):
     photo = add_photo(item=item, upload=make_image(), user=tenant)
     dispute = Dispute.objects.create(item=item, raised_by=tenant, reason="Chipped")
     ids = {"tenancy": tenancy, "invitation": tenancy, "inspection": inspection, "photo": photo}
-    ids |= {"item": item, "dispute": dispute, "correction": item}
+    ids |= {"item": item, "dispute": dispute, "correction": item, "move": tenancy}
+    ids |= {
+        "deduction": Deduction.objects.create(
+            item=item, amount_paise=1, reason="Chip", proposed_by=tenant
+        )
+    }
     special = {"item-create": inspection, "photo-create": item, "dispute-create": item}
+    special |= {"deduction-create": item}
 
     def url(name):
         target = special.get(name) or ids[name.split("-")[0]]

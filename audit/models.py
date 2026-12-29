@@ -19,6 +19,11 @@ class AuditEvent(models.Model):
         DISPUTE_RAISED = "dispute_raised", "disputed"
         DISPUTE_RESOLVED = "dispute_resolved", "resolved the dispute on"
         SIGNED = "signed", "signed"
+        MOVE_OUT_STARTED = "move_out_started", "started the"
+        DEDUCTION_PROPOSED = "deduction_proposed", "proposed a deduction for"
+        DEDUCTION_ACCEPTED = "deduction_accepted", "accepted the deduction for"
+        DEDUCTION_DISPUTED = "deduction_disputed", "disputed the deduction for"
+        DEDUCTION_WITHDRAWN = "deduction_withdrawn", "withdrew the deduction for"
         CORRECTION_ADDED = "correction_added", "added a correction to"
 
     tenancy = models.ForeignKey(

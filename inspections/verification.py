@@ -7,6 +7,7 @@ from django.db import transaction
 
 from audit.chain import chain_problems
 from audit.models import AuditEvent
+from settlement.verification import deduction_problems
 from tenancies.models import Tenancy
 
 from .models import Correction, Inspection, Photo
@@ -45,6 +46,11 @@ def verify_tenancy(tenancy, *, saved_hash=""):
     Tenancy.objects.select_for_update().get(pk=tenancy.pk)
     events = list(tenancy.audit_events.all())
     logged = _replay(events)
+    logged_deductions = {
+        event.payload["deduction"]: event.payload
+        for event in events
+        if "deduction" in event.payload
+    }
 
     checks = [
         Check("History is unbroken", chain_problems(events)),
@@ -58,6 +64,10 @@ def verify_tenancy(tenancy, *, saved_hash=""):
                     inspection, logged.get(str(inspection.pk), LoggedInspection())
                 )
             ],
+        ),
+        Check(
+            "Deductions match the history",
+            deduction_problems(tenancy, logged_deductions),
         ),
     ]
     if saved_hash:

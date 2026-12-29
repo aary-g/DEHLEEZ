@@ -52,3 +52,7 @@ document.addEventListener("submit", (event) => {
     waitingForm = event.target;
   }
 });
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-print]")) window.print();
+});

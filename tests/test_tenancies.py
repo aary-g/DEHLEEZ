@@ -12,7 +12,7 @@ from tenancies.templatetags.money import rupees
 def test_creating_a_tenancy_stores_paise_and_a_move_in_draft(client_for, tenant):
     response = client_for(tenant).post(
         reverse("tenancy-create"),
-        {"property_label": "Flat 4B", "deposit": "50000.55", "role": "landlord"},
+        {"property_label": "Flat 4B", "deposit_paise": "50000.55", "role": "landlord"},
     )
     tenancy = Tenancy.objects.get()
     assert response.url == reverse("tenancy-detail", args=[tenancy.pk])
@@ -24,9 +24,10 @@ def test_creating_a_tenancy_stores_paise_and_a_move_in_draft(client_for, tenant)
 @pytest.mark.parametrize("deposit", ["-1", "10.555", "NaN", "lots"])
 def test_invalid_deposit_is_refused(client_for, tenant, deposit):
     response = client_for(tenant).post(
-        reverse("tenancy-create"), {"property_label": "X", "deposit": deposit, "role": "tenant"}
+        reverse("tenancy-create"),
+        {"property_label": "X", "deposit_paise": deposit, "role": "tenant"},
     )
-    assert "deposit" in response.context["form"].errors
+    assert "deposit_paise" in response.context["form"].errors
     assert not Tenancy.objects.exists()
 
 

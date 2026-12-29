@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Comparison · {{ tenancy }} · Dehleez{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'tenancy-detail' tenancy.pk %}">{{ tenancy }}</a>
+<div class="heading"><h1>Move-in and move-out</h1><a class="button" href="{% url 'tenancy-report' tenancy.pk %}">Open report</a></div>
+{% if not move_out %}
+<p class="message">The move-out inspection has not started, so there is nothing to compare yet.</p>
+{% elif not move_out.is_signed %}
+<p class="message">The move-out inspection is not signed yet, so this may still change. Deductions open once both sides sign.</p>
+{% endif %}
+
+{% include "settlement/totals.html" %}
+
+{% for room, rows in rooms %}
+<section class="room">
+  <h2>{{ room }}</h2>
+  {% for row in rows %}
+  <article class="item">
+    <div class="item-head"><h3>{{ row.item.name }}</h3>{% if row.condition_changed %}<span class="status changed">Condition changed</span>{% endif %}</div>
+    <div class="sides">
+      {% include "settlement/side.html" with title="Move-in" item=row.before %}
+      {% include "settlement/side.html" with title="Move-out" item=row.after %}
+    </div>
+    {% if row.after and move_out.is_signed %}{% include "settlement/deduction.html" with item=row.after deduction=row.deduction %}{% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

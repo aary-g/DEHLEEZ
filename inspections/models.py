@@ -41,6 +41,9 @@ class Inspection(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenancy", "kind"], name="one_inspection_per_kind"),
+        ]
 
     def __str__(self):
         return f"{self.get_kind_display()} inspection of {self.tenancy}"
@@ -75,6 +78,10 @@ class Item(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     inspection = models.ForeignKey(Inspection, on_delete=models.CASCADE, related_name="items")
+    # For a move-out item: the signed move-in item it is compared with.
+    baseline = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     room = models.CharField(max_length=60)
     name = models.CharField("item", max_length=80)
     condition = models.CharField(max_length=10, choices=Condition)

@@ -14,8 +14,20 @@
     <span class="status">{{ inspection.get_status_display }}</span>
   </a></li>
   {% endfor %}
+  {% if move_out %}
+  <li><a href="{% url 'tenancy-comparison' tenancy.pk %}"><strong>Comparison and deductions</strong><span>Move-in against move-out</span></a></li>
+  {% endif %}
+  <li><a href="{% url 'tenancy-report' tenancy.pk %}"><strong>Report</strong><span>Print or save as PDF</span></a></li>
   <li><a href="{% url 'tenancy-history' tenancy.pk %}"><strong>History</strong><span>See and verify every change</span></a></li>
 </ul>
+
+{% if can_start_move_out %}
+<section class="invite">
+  <h3>Moving out?</h3>
+  <p>Start from a copy of the signed move-in checklist and record what has changed.</p>
+  <form method="post" action="{% url 'move-out-start' tenancy.pk %}">{% csrf_token %}<button>Start move-out inspection</button></form>
+</section>
+{% endif %}
 
 <h2>People</h2>
 <dl class="people">

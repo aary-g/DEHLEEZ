@@ -1,0 +1,13 @@
+<div class="side">
+  <h4>{{ title }}</h4>
+  {% if item %}
+  <strong class="condition {{ item.condition }}">{{ item.get_condition_display }}</strong>
+  {% if item.note %}<p>{{ item.note|linebreaksbr }}</p>{% endif %}
+  {% for photo in item.photos.all %}
+  <a href="{% url 'photo-file' photo.pk %}"><img src="{% url 'photo-file' photo.pk %}" alt="{{ item.name }} at {{ title|lower }}, photo {{ forloop.counter }}"></a>
+  {% endfor %}
+  {% for correction in item.corrections.all %}<p class="help">Correction by {{ correction.author.name }}: {{ correction.text }}</p>{% endfor %}
+  {% else %}
+  <p class="help">Not recorded</p>
+  {% endif %}
+</div>

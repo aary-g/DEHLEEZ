@@ -25,24 +25,24 @@ def record_hash(inspection):
                 "kind": inspection.kind,
                 "version": inspection.version,
             },
-            "items": [
-                {
-                    "id": str(item.pk),
-                    "room": item.room,
-                    "name": item.name,
-                    "condition": item.condition,
-                    "note": item.note,
-                    "photos": sorted(
-                        [
-                            str(photo.pk),
-                            photo.sha256,
-                            photo.uploaded_by_id,
-                            timestamp(photo.uploaded_at),
-                        ]
-                        for photo in item.photos.all()
-                    ),
-                }
-                for item in items
-            ],
+            "items": [_item_fields(item) for item in items],
         }
     )
+
+
+def _item_fields(item):
+    fields = {
+        "id": str(item.pk),
+        "room": item.room,
+        "name": item.name,
+        "condition": item.condition,
+        "note": item.note,
+        "photos": sorted(
+            [str(photo.pk), photo.sha256, photo.uploaded_by_id, timestamp(photo.uploaded_at)]
+            for photo in item.photos.all()
+        ),
+    }
+    # Left out when empty, so records signed before move-out existed keep their hash.
+    if item.baseline_id:
+        fields["baseline"] = str(item.baseline_id)
+    return fields

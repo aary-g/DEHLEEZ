@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Report · {{ tenancy }} · Dehleez{% endblock %}
+{% block content %}
+<div class="report">
+<div class="no-print">
+  <a class="back" href="{% url 'tenancy-detail' tenancy.pk %}">{{ tenancy }}</a>
+  <p><button type="button" data-print>Print or save as PDF</button></p>
+</div>
+
+<h1>Condition report: {{ tenancy }}</h1>
+<p>Generated {{ generated_at|date:"j M Y, H:i T" }}</p>
+<dl class="people">
+  {% for member in members %}<div><dt>{{ member.get_role_display }}</dt><dd>{{ member.user.name }} ({{ member.user.email }})</dd></div>{% endfor %}
+</dl>
+{% include "settlement/totals.html" %}
+
+<h2>Signatures</h2>
+{% for inspection, hash in records %}
+<section class="signatures">
+  <h3>{{ inspection.get_kind_display }}: {{ inspection.get_status_display|lower }}</h3>
+  {% if inspection.is_signed %}
+  <ul>{% for signature in inspection.signatures.all %}<li>{{ signature.user.name }}, {{ signature.signed_at|date:"j M Y, H:i T" }}</li>{% endfor %}</ul>
+  <p class="help">Both signed the record with hash <code>{{ hash }}</code></p>
+  {% else %}
+  <p><strong>Not signed by both sides, so not agreed.</strong></p>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% for room, rows in rooms %}
+<h2>{{ room }}</h2>
+{% for row in rows %}
+<article class="item">
+  <div class="item-head"><h3>{{ row.item.name }}</h3>{% if row.condition_changed %}<span class="status changed">Condition changed</span>{% endif %}</div>
+  <div class="sides">
+    {% include "settlement/side.html" with title="Move-in" item=row.before %}
+    {% include "settlement/side.html" with title="Move-out" item=row.after %}
+  </div>
+  {% with deduction=row.deduction %}{% if deduction %}
+  <p class="deduction"><strong>{{ deduction.amount_paise|rupees }} deduction</strong> · {{ deduction.get_status_display }}<br>{{ deduction.reason|linebreaksbr }}{% if deduction.response %}<br>Tenant’s reply: {{ deduction.response|linebreaksbr }}{% endif %}</p>
+  {% endif %}{% endwith %}
+</article>
+{% endfor %}
+{% endfor %}
+
+<h2>Checking this report</h2>
+{% if latest_event %}<p>History hash at entry {{ latest_event.sequence }}:<br><code>{{ latest_event.hash }}</code></p>{% endif %}
+<p>Keep this copy. Entering the hash under “Verify record” in Dehleez shows whether anything before that entry was rewritten.</p>
+<p class="help">Upload times are when the server received a photo, not when it was taken. This report is supporting evidence. It is not legal proof or legal advice.</p>
+</div>
+{% endblock %}

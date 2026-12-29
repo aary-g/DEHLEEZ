@@ -85,6 +85,33 @@ def _log_item(inspection, user, action, item, **payload):
     _log(inspection, user, action, item=str(item.pk), subject=str(item), **payload)
 
 
+# Starting the move-out
+
+
+@transaction.atomic
+def start_move_out(*, tenancy, user):
+    """Copy the signed move-in checklist into a new draft. Notes and photos start empty."""
+    move_in = tenancy.inspections.select_for_update().get(kind=Inspection.Kind.MOVE_IN)
+    if not move_in.is_signed:
+        raise Conflict("Both sides must sign the move-in inspection first.", move_in)
+    move_out, created = Inspection.objects.get_or_create(
+        tenancy=tenancy, kind=Inspection.Kind.MOVE_OUT
+    )
+    if not created:
+        return move_out
+    # Saved one by one, because the order of items is the order they were created in.
+    for item in move_in.items.all():
+        Item.objects.create(
+            inspection=move_out,
+            baseline=item,
+            room=item.room,
+            name=item.name,
+            condition=item.condition,
+        )
+    _log(move_out, user, Action.MOVE_OUT_STARTED)
+    return move_out
+
+
 # Contents, while the inspection is a draft
 
 
@@ -97,11 +124,28 @@ def add_item(*, inspection, user, room, name, condition, note=""):
     if inspection.items.filter(room__iexact=room, name__iexact=name).exists():
         raise DuplicateItem(f"{room} already has “{name}”.")
     item = Item.objects.create(
-        inspection=inspection, room=room, name=name, condition=condition, note=note
+        inspection=inspection,
+        baseline=_find_baseline(inspection, room, name),
+        room=room,
+        name=name,
+        condition=condition,
+        note=note,
     )
     _bump_version(inspection)
     _log_item(inspection, user, Action.ITEM_ADDED, item, condition=condition, note=note)
     return item
+
+
+def _find_baseline(inspection, room, name):
+    """Relink an item that was deleted from the move-out checklist and added again."""
+    if inspection.kind != Inspection.Kind.MOVE_OUT:
+        return None
+    return Item.objects.filter(
+        inspection__tenancy=inspection.tenancy_id,
+        inspection__kind=Inspection.Kind.MOVE_IN,
+        room__iexact=room,
+        name__iexact=name,
+    ).first()
 
 
 @transaction.atomic

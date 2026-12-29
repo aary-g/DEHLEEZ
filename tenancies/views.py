@@ -5,6 +5,8 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from inspections.models import Inspection
+
 from . import services
 from .forms import TenancyForm
 from .models import Role, Tenancy
@@ -23,23 +25,23 @@ def home(request):
 def tenancy_create(request):
     form = TenancyForm(request.POST or None)
     if form.is_valid():
-        tenancy = services.create_tenancy(
-            user=request.user,
-            property_label=form.cleaned_data["property_label"],
-            deposit_paise=form.deposit_paise,
-            role=form.cleaned_data["role"],
-        )
+        tenancy = services.create_tenancy(user=request.user, **form.cleaned_data)
         return redirect("tenancy-detail", tenancy.pk)
     return render(request, "tenancies/create.html", {"form": form})
 
 
 def _detail_context(tenancy):
     members = {member.role: member for member in tenancy.members.select_related("user")}
+    inspections = {inspection.kind: inspection for inspection in tenancy.inspections.all()}
+    move_in = inspections[Inspection.Kind.MOVE_IN]
+    move_out = inspections.get(Inspection.Kind.MOVE_OUT)
     return {
         "tenancy": tenancy,
+        "move_out": move_out,
+        "can_start_move_out": move_in.is_signed and move_out is None,
         "seats": [(role.label, members.get(role)) for role in Role],
         "vacant_role": next((role.label for role in Role if role not in members), None),
-        "inspections": tenancy.inspections.all(),
+        "inspections": inspections.values(),
     }
 
 

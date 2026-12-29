@@ -8,6 +8,8 @@ from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
+from tenancies.models import Tenancy
+
 from . import services
 from .forms import CorrectionForm, DisputeForm, ItemForm, ItemUpdateForm
 from .images import InvalidPhoto
@@ -45,7 +47,9 @@ def _get_for(user, model, pk):
 def _checklist_context(inspection, user, form=None):
     """Group items by room, with rooms in the order they were first added."""
     items = list(
-        inspection.items.prefetch_related("photos", "disputes__raised_by", "corrections__author")
+        inspection.items.prefetch_related(
+            "photos", "disputes__raised_by", "corrections__author", "baseline__photos"
+        )
     )
     order = {}
     for item in items:
@@ -92,6 +96,14 @@ def inspection_detail(request, inspection_id):
     inspection = _get_for(request.user, Inspection, inspection_id)
     context = _checklist_context(inspection, request.user)
     return render(request, "inspections/detail.html", context)
+
+
+@require_POST
+@explain_conflicts
+def move_out_start(request, tenancy_id):
+    tenancy = _get_for(request.user, Tenancy, tenancy_id)
+    move_out = services.start_move_out(tenancy=tenancy, user=request.user)
+    return redirect("inspection-detail", move_out.pk)
 
 
 # Contents

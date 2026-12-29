@@ -9,6 +9,9 @@
     <strong class="condition {{ item.condition }}">{{ item.get_condition_display }}</strong>
     {% endif %}
   </div>
+  {% with before=item.baseline %}{% if before %}
+  <p class="baseline">At move-in: <strong class="condition {{ before.condition }}">{{ before.get_condition_display }}</strong>{% if before.note %} · {{ before.note }}{% endif %}{% for photo in before.photos.all %} · <a href="{% url 'photo-file' photo.pk %}">photo {{ forloop.counter }}</a>{% endfor %}</p>
+  {% endif %}{% endwith %}
   {% if inspection.is_editable %}
   {# Saves on change, so adding a photo or another item never loses typed text. #}
   <form class="item-edit" method="post" action="{% url 'item-update' item.pk %}" hx-post="{% url 'item-update' item.pk %}" hx-trigger="change, submit" hx-target="#saved-{{ item.pk }}" hx-sync="this:queue last">

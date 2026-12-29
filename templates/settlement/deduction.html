@@ -1,0 +1,32 @@
+{% load money %}
+{% if deduction %}
+<div class="deduction">
+  <p><strong>{{ deduction.amount_paise|rupees }} deduction</strong> · {{ deduction.get_status_display }}<br>{{ deduction.reason|linebreaksbr }}</p>
+  {% if deduction.response %}<p>Tenant’s reply: {{ deduction.response|linebreaksbr }}</p>{% endif %}
+  {% if role == "tenant" and deduction.status != "accepted" %}
+  <form method="post" action="{% url 'deduction-accept' deduction.pk %}">{% csrf_token %}<button>Accept {{ deduction.amount_paise|rupees }}</button></form>
+  {% if deduction.status == "proposed" %}
+  <details>
+    <summary>Dispute this deduction</summary>
+    <form method="post" action="{% url 'deduction-dispute' deduction.pk %}">
+      {% csrf_token %}
+      <label>Why do you disagree? <textarea name="response" rows="2" maxlength="1000" required></textarea></label>
+      <button class="secondary">Dispute deduction</button>
+    </form>
+  </details>
+  {% endif %}
+  {% elif role == "landlord" and deduction.status != "accepted" %}
+  <form method="post" action="{% url 'deduction-withdraw' deduction.pk %}">{% csrf_token %}<button class="secondary">Withdraw</button> <span class="help">Then you can propose a different amount.</span></form>
+  {% endif %}
+</div>
+{% elif role == "landlord" %}
+<details>
+  <summary>Propose a deduction</summary>
+  <form method="post" action="{% url 'deduction-create' item.pk %}">
+    {% csrf_token %}
+    <label>Amount (₹) <input type="number" name="amount_paise" min="0.01" step="0.01" inputmode="decimal" required></label>
+    <label>Reason <textarea name="reason" rows="2" maxlength="1000" required></textarea></label>
+    <button class="secondary">Propose deduction</button>
+  </form>
+</details>
+{% endif %}

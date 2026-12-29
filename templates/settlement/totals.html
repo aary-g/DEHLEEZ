@@ -1,0 +1,7 @@
+{% load money %}
+<dl class="totals">
+  <div><dt>Deposit</dt><dd>{{ totals.deposit|rupees }}</dd></div>
+  <div><dt>Accepted deductions</dt><dd>{{ totals.accepted|rupees }}</dd></div>
+  <div><dt>Deductions not settled</dt><dd>{{ totals.unsettled|rupees }}</dd></div>
+  <div class="refund"><dt>Refund not in question</dt><dd>{{ totals.refund|rupees }}</dd></div>
+</dl>

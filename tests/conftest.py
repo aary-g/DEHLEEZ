@@ -10,7 +10,8 @@ from PIL import Image
 
 from accounts.models import User
 from inspections.record import record_hash
-from inspections.services import add_item, add_photo, sign, submit
+from inspections.services import add_item, add_photo, sign, start_move_out, submit, update_item
+from settlement.services import propose_deduction
 from tenancies.models import Role
 from tenancies.services import accept_invitation, create_invitation, create_tenancy
 
@@ -97,6 +98,28 @@ def signed(submitted, tenant, landlord):
         sign(inspection=submitted, user=user, seen_hash=record_hash(submitted))
     submitted.refresh_from_db()
     return submitted
+
+
+@pytest.fixture
+def moved_out(signed, tenancy, tenant, landlord):
+    """A signed move-out record in which the sink has become damaged."""
+    move_out = start_move_out(tenancy=tenancy, user=tenant)
+    update_item(
+        item=move_out.items.get(), user=landlord, version=1, condition="damaged", note="Cracked"
+    )
+    submit(inspection=move_out, user=landlord)
+    move_out.refresh_from_db()
+    for user in (tenant, landlord):
+        sign(inspection=move_out, user=user, seen_hash=record_hash(move_out))
+    move_out.refresh_from_db()
+    return move_out
+
+
+@pytest.fixture
+def deduction(moved_out, landlord):
+    return propose_deduction(
+        item=moved_out.items.get(), user=landlord, amount_paise=2_000_00, reason="New sink"
+    )
 
 
 @pytest.fixture
